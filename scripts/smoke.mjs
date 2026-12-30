@@ -8,6 +8,7 @@ const get = (path) =>
   });
 const home = await get("/");
 assert.equal(home.status, 200, "homepage status");
+assert.equal(home.headers.get("via"), null, "still served by GKE");
 assert.match(home.headers.get("content-type"), /text\/html/);
 const html = await home.text();
 assert.match(html, /Common Obligations/);
