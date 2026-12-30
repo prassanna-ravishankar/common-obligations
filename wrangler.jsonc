@@ -1,0 +1,14 @@
+// Static assets only, no Worker code. ClusterKit owns the route, so none here.
+{
+  "name": "common-obligations",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist",
+    // Paths come from dist/_redirects (scripts/cloudflare-assets.mjs): the
+    // built-in handling answers with 307, and this site uses 301.
+    "html_handling": "none",
+    "not_found_handling": "404-page",
+  },
+}

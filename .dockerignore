@@ -1,6 +1,0 @@
-*
-!dist/
-!dist/**
-!deploy/
-!deploy/**
-!Dockerfile

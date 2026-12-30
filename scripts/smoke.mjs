@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const origin = process.argv[2] || "http://127.0.0.1:8080";
+const origin = process.argv[2] || "http://127.0.0.1:8787";
 const get = (path) =>
   fetch(new URL(path, origin), {
     redirect: "manual",
@@ -56,6 +56,14 @@ for (const path of [
 const missing = await get("/does-not-exist");
 assert.equal(missing.status, 404, "unknown pages return 404");
 assert.match(await missing.text(), /Not found/, "the site's own 404 page");
+assert.match(missing.headers.get("cache-control"), /no-cache/, "404 caching");
+const gone = await get("/_astro/does-not-exist.js");
+assert.equal(gone.status, 404, "unknown assets return 404");
+assert.match(gone.headers.get("cache-control"), /no-cache/, "404 caching");
+assert.equal((await get("/404.html")).status, 404, "/404.html");
+const bare = await get("/record");
+assert.equal(bare.status, 301, "pages redirect to their trailing slash");
+assert.equal(bare.headers.get("location"), "/record/");
 for (const old of ["/renewal", "/renewal/", "/prototype/", "/composition"]) {
   const r = await get(old);
   assert.equal(r.status, 301, old);
@@ -65,7 +73,11 @@ for (const old of ["/renewal", "/renewal/", "/prototype/", "/composition"]) {
     `${old} redirects without host or port`,
   );
 }
-for (const path of ["/sitemap.xml", "/robots.txt"])
+for (const path of [
+  "/sitemap.xml",
+  "/robots.txt",
+  "/google8d7bf2f3a34eddfa.html",
+])
   assert.equal((await get(path)).status, 200, path);
 if (process.argv.includes("--www")) {
   const url = new URL("/?source=smoke", origin);
