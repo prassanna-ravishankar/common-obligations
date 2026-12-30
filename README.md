@@ -34,10 +34,11 @@ The site is an assets-only Cloudflare Worker, `common-obligations`. CI checks ev
 
 ```sh
 npm ci
+npm run build
 npm run deploy
 npm run smoke -- https://commonobligations.org --www
 ```
 
-Wrangler needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Set them for the deploy command only; the token can change every Worker in the account, so it is not stored in GitHub. To roll back, run `npx wrangler rollback`.
+Wrangler needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Set them for `npm run deploy` only, not for the build; the token can change every Worker in the account, so it is not stored in GitHub. To roll back, run `npx wrangler rollback`.
 
 ClusterKit owns DNS, the `commonobligations.org/*` Worker route and the www redirect to the apex.
