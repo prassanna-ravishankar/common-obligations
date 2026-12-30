@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-`npm run build` produces static files in `dist/`; production serves them with nginx, no Node server. See [docs/DEVELOPING.md](docs/DEVELOPING.md) for tests and checks, [docs/CONTENT.md](docs/CONTENT.md) for editing content, [PRODUCT.md](PRODUCT.md) for purpose and editorial rules, and [DESIGN.md](DESIGN.md) for the design system, figures and motion.
+`npm run build` produces static files in `dist/`; production serves them as Cloudflare static assets, with no server code. See [docs/DEVELOPING.md](docs/DEVELOPING.md) for tests and checks, [docs/CONTENT.md](docs/CONTENT.md) for editing content, [PRODUCT.md](PRODUCT.md) for purpose and editorial rules, and [DESIGN.md](DESIGN.md) for the design system, figures and motion.
 
 ## Structure
 
@@ -25,26 +25,20 @@ npm run dev
 - `hairline/kit/`: the vendored Hairline engine and its check tools (MIT); `hairline/figures/`: the seven figures.
 - `src/hairline/`: figure hydration and the build-time rest-pose snapshots.
 - `scripts/`: snapshots, social cards, content lint, smoke checks.
-- `tests/`: Playwright, desktop and mobile, run against the nginx container in CI.
-- `deploy/`, `Dockerfile`, `charts/common-obligations/`: production server and deployment. `.github/workflows/site.yml`: CI and deployment.
+- `tests/`: Playwright, desktop and mobile, run in CI against the site as Cloudflare serves it.
+- `wrangler.jsonc`, `deploy/_headers`, `scripts/cloudflare-assets.mjs`: production serving. `.github/workflows/site.yml`: CI.
 
 ## Deploy
 
-Pushes to `main` and manual Site workflow runs on `main` deploy after validation. Pull requests run checks without publishing.
+The site is an assets-only Cloudflare Worker, `common-obligations`. CI checks every push and pull request but does not deploy. Deploy by hand from a clean checkout of `main` after CI passes:
 
-CI builds a Linux amd64 container from the static output, tests it, and pushes that exact image tagged with the full commit SHA. Clusterkit's pinned `deploy-app/v2` workflow performs Helm rollout and load-balancer verification; public HTTP and www redirect checks follow.
+```sh
+npm ci
+npm run build
+npm run deploy
+npm run smoke -- https://commonobligations.org --www
+```
 
-| Setting                       | Value                                                             |
-| ----------------------------- | ----------------------------------------------------------------- |
-| Domain                        | `commonobligations.org`                                           |
-| Namespace / release / service | `common-obligations`                                              |
-| Image                         | `us-docker.pkg.dev/baldmaninc/gcr.io/common-obligations`          |
-| Cluster                       | `clusterkit`, `us-central1`, project `baldmaninc`                 |
-| Gateway / HTTPRoute namespace | `clusterkit`                                                      |
-| Service account               | `gh-deploy-common-obligations@baldmaninc.iam.gserviceaccount.com` |
+Wrangler needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Set them for `npm run deploy` only, not for the build; the token can change every Worker in the account, so it is not stored in GitHub. To roll back, run `npx wrangler rollback`.
 
-Repository secrets `GCP_WIF_PROVIDER` and `GCP_WIF_SERVICE_ACCOUNT` select Workload Identity Federation. No service-account keys are stored here.
-
-Clusterkit owns the namespace, ReferenceGrant, deployment identity, Origin CA certificate, Cloudflare settings, and www DNS record. Its Terraform registration must be applied before the first deployment. This app owns the Deployment, Service, apex HTTPRoute and www → apex 301 redirect HTTPRoute. Only the apex belongs in the GCLB gate because the redirect route has no backend.
-
-Two small Spot replicas run nginx. With an authenticated cluster context, inspect `helm history common-obligations -n common-obligations`, then roll back using `helm rollback common-obligations <revision> -n common-obligations --wait`. Verify using `node scripts/smoke.mjs https://commonobligations.org --www`.
+ClusterKit owns DNS, the `commonobligations.org/*` Worker route and the www redirect to the apex.
